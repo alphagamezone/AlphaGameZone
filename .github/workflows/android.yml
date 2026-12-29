@@ -1,0 +1,54 @@
+
+name: Build Alpha Game Zone APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.zip'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk \
+            python3-pip python3-venv \
+            build-essential libffi-dev libssl-dev
+
+      - name: Extract Android project
+        run: |
+          ZIP=$(find . -maxdepth 2 -name '*.zip' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "Project ZIP not found"
+            exit 1
+          fi
+          mkdir source
+          unzip -q "$ZIP" -d source
+          SPEC=$(find source -name buildozer.spec | head -n 1)
+          if [ -z "$SPEC" ]; then
+            echo "buildozer.spec not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$SPEC")" >> $GITHUB_ENV
+
+      - name: Build APK
+        run: |
+          pip install --user buildozer cython
+          export PATH="$HOME/.local/bin:$PATH"
+          buildozer android debug
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlphaGameZone-APK
+          path: ${{ env.PROJECT_DIR }}/bin/*.apk
