@@ -1,25 +1,62 @@
-[app]
-title = ALPHA GAME ZONE
-package.name = alphagamezone
-package.domain = com.alphagamezone
-source.dir = .
-source.include_exts = py,png,jpg,jpeg,kv,atlas,ttf,otf
-version = 1.0.2
-requirements = python3,kivy
-orientation = portrait
-fullscreen = 0
+name: Build Alpha Game Zone APK
 
-# Android settings
-android.api = 34
-android.minapi = 23
-android.ndk_api = 23
-android.ndk = 25b
-android.archs = arm64-v8a, armeabi-v7a
-android.accept_sdk_license = True
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.py'
+      - 'buildozer.spec'
+      - '.github/workflows/android.yml'
 
-# Stable Python-for-Android
-p4a.branch = v2024.01.21
+permissions:
+  contents: read
 
-[buildozer]
-log_level = 2
-warn_on_root = 0
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip \
+            build-essential \
+            autoconf libtool pkg-config \
+            zlib1g-dev \
+            libncurses5-dev libncursesw5-dev \
+            libtinfo5 \
+            cmake \
+            libffi-dev libssl-dev
+
+      - name: Install Buildozer
+        run: |
+          python -m pip install --upgrade pip
+          pip install Cython==0.29.36
+          pip install buildozer==1.5.0
+
+      - name: Build Android APK
+        run: |
+          buildozer android debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Alpha-Game-Zone-APK
+          path: bin/*.apk
+          if-no-files-found: error
