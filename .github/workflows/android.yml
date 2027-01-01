@@ -1,54 +1,56 @@
-
 name: Build Alpha Game Zone APK
 
 on:
   workflow_dispatch:
   push:
+    branches: [main, master]
     paths:
-      - '**.zip'
+      - '**.py'
+      - 'buildozer.spec'
       - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk \
-            python3-pip python3-venv \
-            build-essential libffi-dev libssl-dev
+            git zip unzip curl \
+            build-essential ccache \
+            libffi-dev libssl-dev \
+            zlib1g-dev libncurses5-dev \
+            libncursesw5-dev libtinfo5 \
+            libtool autoconf automake \
+            cmake pkg-config
 
-      - name: Extract Android project
+      - name: Install Buildozer
         run: |
-          ZIP=$(find . -maxdepth 2 -name '*.zip' | head -n 1)
-          if [ -z "$ZIP" ]; then
-            echo "Project ZIP not found"
-            exit 1
-          fi
-          mkdir source
-          unzip -q "$ZIP" -d source
-          SPEC=$(find source -name buildozer.spec | head -n 1)
-          if [ -z "$SPEC" ]; then
-            echo "buildozer.spec not found"
-            exit 1
-          fi
-          echo "PROJECT_DIR=$(dirname "$SPEC")" >> $GITHUB_ENV
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install 'Cython==0.29.36' 'buildozer==1.5.0'
 
       - name: Build APK
-        run: |
-          pip install --user buildozer cython
-          export PATH="$HOME/.local/bin:$PATH"
-          buildozer android debug
-        working-directory: ${{ env.PROJECT_DIR }}
+        run: buildozer android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AlphaGameZone-APK
-          path: ${{ env.PROJECT_DIR }}/bin/*.apk
+          name: ALPHA-GAME-ZONE-APK
+          path: bin/*.apk
+          if-no-files-found: error
+          retention-days: 14
